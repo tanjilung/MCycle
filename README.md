@@ -78,6 +78,27 @@ npm run test:e2e
 - `/app/cycles/[id]`: edit phase windows for a cycle
 - `/app/settings`: export and delete account
 
+## Cycle Calculation
+
+The pure cycle-math module lives in [`src/lib/cycle/calculateCycle.ts`](src/lib/cycle/calculateCycle.ts) and is covered by unit tests in [`calculateCycle.test.ts`](src/lib/cycle/calculateCycle.test.ts).
+
+- Input: a menstruation start date plus `CycleDefaults` (`cycleLengthDays`, `menstruationDays`, `ovulationDays`, `lutealDays`).
+- Validation: `cycleLengthDays` must be in the range **15–60**; otherwise `calculateCyclePrediction` throws `"Cycle length is out of supported range"`.
+- Phase derivation (relative to the cycle start):
+  - Menstruation: day `0` → day `menstruationDays - 1`
+  - Ovulation start offset: `cycleLengthDays - lutealDays - ovulationDays`
+  - Ovulation window: `ovulationDays` long starting at that offset
+  - Luteal window: `lutealDays` long, ending on day `cycleLengthDays - 1`
+  - Follicular window: fills the gap between menstruation end and ovulation start
+- Phase types (in order): `MENSTRUATION`, `FOLLICULAR`, `OVULATION`, `LUTEAL`
+- Returns `nextOvulation` (start of the ovulation window) and `nextMenstruation` (start + `cycleLengthDays`).
+
+Run the cycle unit tests:
+
+```bash
+npx vitest run src/lib/cycle/calculateCycle.test.ts
+```
+
 ## API Highlights
 
 - `GET/POST/DELETE /api/people`: manage multiple person profiles (GET and POST at `/api/people`, DELETE at `/api/people/:id`)

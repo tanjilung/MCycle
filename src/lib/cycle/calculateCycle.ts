@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays } from "date-fns";
+import { addDays } from "date-fns";
 
 export type CycleDefaults = {
   cycleLengthDays: number;
@@ -48,32 +48,11 @@ export function calculateCyclePrediction(
     { phaseType: "LUTEAL", startDate: lutealStart, endDate: lutealEnd },
   ];
 
-  return {
+   return {
     phases,
     nextOvulation: ovulationStart,
     nextMenstruation: addDays(menstruationStart, cycleLengthDays),
   };
-}
-
-export function validatePhaseSequence(phases: PhaseWindow[]): void {
-  const sorted = [...phases].sort(
-    (a, b) => a.startDate.getTime() - b.startDate.getTime(),
-  );
-
-  for (let i = 0; i < sorted.length; i += 1) {
-    const phase = sorted[i];
-    if (phase.startDate.getTime() > phase.endDate.getTime()) {
-      throw new Error(`Invalid range for ${phase.phaseType}`);
-    }
-
-    if (i > 0) {
-      const prev = sorted[i - 1];
-      const gap = differenceInCalendarDays(phase.startDate, prev.endDate);
-      if (gap < 1) {
-        throw new Error("Phase ranges overlap or are out of order");
-      }
-    }
-  }
 }
 
 function startOfDayUtc(date: Date): Date {

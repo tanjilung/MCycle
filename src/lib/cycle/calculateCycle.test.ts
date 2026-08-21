@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateCyclePrediction, validatePhaseSequence } from "./calculateCycle";
+import { calculateCyclePrediction } from "./calculateCycle";
 
 describe("calculateCyclePrediction", () => {
   it("returns expected phase ordering and next key dates", () => {
@@ -35,41 +35,5 @@ describe("calculateCyclePrediction", () => {
         lutealDays: 14,
       }),
     ).toThrow("Cycle length is out of supported range");
-  });
-});
-
-describe("validatePhaseSequence", () => {
-  it("accepts non-overlapping phase windows", () => {
-    expect(() =>
-      validatePhaseSequence([
-        {
-          phaseType: "MENSTRUATION",
-          startDate: new Date("2026-01-01T00:00:00.000Z"),
-          endDate: new Date("2026-01-05T00:00:00.000Z"),
-        },
-        {
-          phaseType: "FOLLICULAR",
-          startDate: new Date("2026-01-06T00:00:00.000Z"),
-          endDate: new Date("2026-01-11T00:00:00.000Z"),
-        },
-      ]),
-    ).not.toThrow();
-  });
-
-  it("throws for overlapping phase windows", () => {
-    expect(() =>
-      validatePhaseSequence([
-        {
-          phaseType: "MENSTRUATION",
-          startDate: new Date("2026-01-01T00:00:00.000Z"),
-          endDate: new Date("2026-01-05T00:00:00.000Z"),
-        },
-        {
-          phaseType: "FOLLICULAR",
-          startDate: new Date("2026-01-05T00:00:00.000Z"),
-          endDate: new Date("2026-01-11T00:00:00.000Z"),
-        },
-      ]),
-    ).toThrow("Phase ranges overlap or are out of order");
   });
 });
