@@ -1,5 +1,6 @@
 import { endOfMonth, format, parse, startOfMonth } from "date-fns";
 import { z } from "zod";
+import { AuditAction } from "@prisma/client";
 import { fail, ok } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { calculateCyclePrediction } from "@/lib/cycle/calculateCycle";
@@ -7,6 +8,7 @@ import { parseDateInput } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
 const createSchema = z.object({
+  managedPersonId: z.string().min(1),
   menstruationStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   notes: z.string().max(2000).optional(),
 });
@@ -40,6 +42,7 @@ export async function GET(request: Request) {
   const cycles = await prisma.cycleInstance.findMany({
     where: {
       managedPersonId,
+      managedPerson: { userId },
     },
     include: {
       phases: true,
@@ -96,13 +99,12 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return fail("Invalid cycle payload", 400);
   }
-  
-  const { managedPersonId, menstruationStartDate: msDateStr, notes } = body;
-  if (!managedPersonId) {
-    return fail("managedPersonId is required", 400);
-  }
 
-  const defaults = await prisma.cycleDefaults.findUnique({ where: { managedPersonId } });
+  const { managedPersonId, menstruationStartDate: msDateStr, notes } = parsed.data;
+
+  const defaults = await prisma.cycleDefaults.findFirst({
+    where: { managedPersonId, managedPerson: { userId } },
+  });
   if (!defaults) {
     return fail("Cycle defaults are missing for this person", 404);
   }
@@ -155,11 +157,10 @@ export async function POST(request: Request) {
     include: { phases: true },
   });
 
-  // Audit log should store user context but be associated with the action
   await prisma.auditLog.create({
     data: {
       userId,
-      action: "CYCLE_CREATED",
+      action: AuditAction.CYCLE_CREATED,
       metadata: {
         managedPersonId,
         cycleId: created.id,

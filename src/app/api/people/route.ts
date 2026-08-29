@@ -1,62 +1,50 @@
-import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { fail, ok } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { DEFAULT_CYCLE_DEFAULTS } from "@/lib/cycle/calculateCycle";
 import { prisma } from "@/lib/prisma";
+
+const createSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
 
 export async function GET() {
   const userId = await getCurrentUserId();
-  if (!userId) return new NextResponse("Unauthorized", { status: 401 });
+  if (!userId) return fail("Unauthorized", 401);
 
   const people = await prisma.managedPerson.findMany({
     where: { userId },
     orderBy: { createdAt: "asc" },
   });
 
-  // Set default as cookie
-  const defaultId = people[0]?.id ?? null;
-  const res = NextResponse.json(people);
-  if (defaultId) {
-    res.cookies.set("managedPersonId", defaultId, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-    });
-  }
-  return res;
+  return ok(people);
 }
 
 export async function POST(request: Request) {
   const userId = await getCurrentUserId();
-  if (!userId) return new NextResponse("Unauthorized", { status: 401 });
+  if (!userId) return fail("Unauthorized", 401);
 
-  const { name } = await request.json();
-  if (!name) return new Response(JSON.stringify({ error: "Name is required" }), {
-    status: 400,
-    headers: { "Content-Type": "application/json" },
-  });
+  const body = await request.json().catch(() => null);
+  const parsed = createSchema.safeParse(body);
+  if (!parsed.success) {
+    return fail("Name is required", 400);
+  }
 
   try {
     const person = await prisma.managedPerson.create({
       data: {
         userId,
-        name,
+        name: parsed.data.name,
         cycleDefaults: {
-          create: {
-            cycleLengthDays: 28,
-            menstruationDays: 5,
-            ovulationDays: 1,
-            lutealDays: 14,
-          },
+          create: DEFAULT_CYCLE_DEFAULTS,
         },
       },
     });
-    return NextResponse.json(person, { status: 201 });
+    return ok(person, { status: 201 });
   } catch (err: unknown) {
     const code = (err as { code?: string }).code;
     if (code === "P2002") {
-      return new Response(JSON.stringify({ error: "A person with this name already exists" }), {
-        status: 409,
-        headers: { "Content-Type": "application/json" },
-      });
+      return fail("A person with this name already exists", 409);
     }
     throw err;
   }

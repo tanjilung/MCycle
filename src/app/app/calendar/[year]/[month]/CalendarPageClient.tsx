@@ -5,30 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parse } from "date-fns";
 import { MonthlyCycleCalendar } from "@/components/calendar/MonthlyCycleCalendar";
 import { useManagedPerson } from "@/app/app/ManagedPersonProvider";
-
-type Phase = {
-  id: string;
-  phaseType: "MENSTRUATION" | "FOLLICULAR" | "OVULATION" | "LUTEAL";
-  startDate: string;
-  endDate: string;
-};
-
-type Cycle = {
-  id: string;
-  menstruationStartDate: string;
-  phases: Phase[];
-};
-
-type Prediction = {
-  nextOvulation: string;
-  nextMenstruation: string;
-} | null;
+import type { CycleView, PredictionView } from "@/lib/cycle/view";
 
 type CyclesResponse = {
   ok: boolean;
   data?: {
-    cycles: Cycle[];
-    prediction: Prediction;
+    cycles: CycleView[];
+    prediction: PredictionView;
   };
   error?: string;
 };
@@ -40,8 +23,8 @@ type Props = {
 
 export function CalendarPageClient({ year, month }: Props) {
   const { currentId: managedPersonId, setCurrentId: setManagedPersonId } = useManagedPerson();
-  const [cycles, setCycles] = useState<Cycle[]>([]);
-  const [prediction, setPrediction] = useState<Prediction>(null);
+  const [cycles, setCycles] = useState<CycleView[]>([]);
+  const [prediction, setPrediction] = useState<PredictionView>(null);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -50,16 +33,22 @@ export function CalendarPageClient({ year, month }: Props) {
   // If no stored selection, fetch the first person automatically
   useEffect(() => {
     if (managedPersonId) return;
+    let cancelled = false;
     (async () => {
       const resp = await fetch("/api/people");
-      const people = await resp.json();
+      const payload = (await resp.json()) as { ok: boolean; data?: { id: string }[] };
+      if (cancelled) return;
+      const people = payload.data ?? [];
       if (people.length > 0) {
         setManagedPersonId(people[0].id);
       } else {
         setLoading(false);
       }
     })();
-  }, [managedPersonId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [managedPersonId, setManagedPersonId]);
 
   const loadData = useCallback(async () => {
     if (!managedPersonId) return;
@@ -79,22 +68,19 @@ export function CalendarPageClient({ year, month }: Props) {
   }, [month, year, managedPersonId]);
 
   useEffect(() => {
-    if (managedPersonId) {
-      loadData();
-    }
+    if (!managedPersonId) return;
+    void (async () => {
+      await loadData();
+    })();
   }, [loadData, managedPersonId]);
 
   const monthCycle = useMemo(() => {
-    const [y, m] = [`${year}`, `${month}`];
-    return cycles.find((c) => {
-      const d = c.menstruationStartDate.slice(0, 7);
-      return d === `${y}-${m}`;
-    }) ?? null;
+    return cycles.find((c) => c.menstruationStartDate.slice(0, 7) === `${year}-${month}`) ?? null;
   }, [cycles, year, month]);
 
   async function onSetStartDate(dateISO: string) {
     if (!managedPersonId) return;
-    
+
     let response: Response;
 
     if (monthCycle) {

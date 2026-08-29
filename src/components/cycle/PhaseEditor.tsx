@@ -1,24 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { addDays } from "date-fns";
+import { calculatePhaseWindowsISO, CycleDefaults } from "@/lib/cycle/calculateCycle";
+import type { PhaseTypeName, PhaseView } from "@/lib/cycle/view";
 
-type PhaseType = "MENSTRUATION" | "FOLLICULAR" | "OVULATION" | "LUTEAL";
-
-type Phase = {
-  id: string;
-  phaseType: PhaseType;
-  startDate: string;
-  endDate: string;
-  isEdited: boolean;
-};
-
-type CycleDefaults = {
-  cycleLengthDays: number;
-  menstruationDays: number;
-  ovulationDays: number;
-  lutealDays: number;
-};
+type Phase = PhaseView;
 
 type Props = {
   cycleId: string;
@@ -31,40 +17,7 @@ function toDateInput(value: string): string {
   return value.slice(0, 10);
 }
 
-function addDaysToISO(isoDate: string, days: number): string {
-  const d = new Date(isoDate);
-  return addDays(d, days).toISOString().slice(0, 10);
-}
-
-function recalcPhaseDates(
-  menstruationStart: string,
-  defaults: CycleDefaults,
-): Record<PhaseType, { startDate: string; endDate: string }> {
-  const { cycleLengthDays, menstruationDays, ovulationDays, lutealDays } = defaults;
-  const ovulationStartOffset = cycleLengthDays - lutealDays - ovulationDays;
-  const lutealStartOffset = cycleLengthDays - lutealDays;
-
-  return {
-    MENSTRUATION: {
-      startDate: menstruationStart,
-      endDate: addDaysToISO(menstruationStart, menstruationDays - 1),
-    },
-    FOLLICULAR: {
-      startDate: addDaysToISO(menstruationStart, menstruationDays),
-      endDate: addDaysToISO(menstruationStart, ovulationStartOffset - 1),
-    },
-    OVULATION: {
-      startDate: addDaysToISO(menstruationStart, ovulationStartOffset),
-      endDate: addDaysToISO(menstruationStart, ovulationStartOffset + ovulationDays - 1),
-    },
-    LUTEAL: {
-      startDate: addDaysToISO(menstruationStart, lutealStartOffset),
-      endDate: addDaysToISO(menstruationStart, cycleLengthDays - 1),
-    },
-  };
-}
-
-const PHASE_ORDER: PhaseType[] = ["MENSTRUATION", "FOLLICULAR", "OVULATION", "LUTEAL"];
+const PHASE_ORDER: PhaseTypeName[] = ["MENSTRUATION", "FOLLICULAR", "OVULATION", "LUTEAL"];
 
 export function PhaseEditor({ cycleId, phases, cycleDefaults, onUpdated }: Props) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -88,7 +41,7 @@ export function PhaseEditor({ cycleId, phases, cycleDefaults, onUpdated }: Props
     }
 
     // Recalculate all phases from the new menstruation start
-    const recalc = recalcPhaseDates(newStart, cycleDefaults);
+    const recalc = calculatePhaseWindowsISO(newStart, cycleDefaults);
     const next = { ...dates };
     for (const phase of phases) {
       const calc = recalc[phase.phaseType];
@@ -147,7 +100,7 @@ export function PhaseEditor({ cycleId, phases, cycleDefaults, onUpdated }: Props
 
     if (isMenstruation && cycleDefaults) {
       // Save all phases together using the recalculated dates
-      const recalc = recalcPhaseDates(startDate, cycleDefaults);
+      const recalc = calculatePhaseWindowsISO(startDate, cycleDefaults);
       const results = await Promise.all(
         phases.map((p) => {
           const d = recalc[p.phaseType] ?? dates[p.id];

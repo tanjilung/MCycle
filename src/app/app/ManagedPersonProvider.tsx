@@ -3,8 +3,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
-type Person = { id: string; name: string };
-
 const ManagedPersonContext = createContext<{
   currentId: string | null;
   setCurrentId: (id: string) => void;
@@ -20,14 +18,11 @@ export function ManagedPersonProvider({ children }: { children: React.ReactNode 
 
   // Initialize from URL query param or localStorage
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const personParam = url.searchParams.get("person");
-    if (personParam) {
-      setCurrentIdState(personParam);
-      return;
-    }
-    const stored = localStorage.getItem("mcycle:selected_managed_person_id");
-    if (stored) setCurrentIdState(stored);
+    const personParam = new URLSearchParams(window.location.search).get("person");
+    const stored = personParam ?? localStorage.getItem("mcycle:selected_managed_person_id");
+    if (!stored) return;
+    // Defer the sync from the external store (URL/localStorage) until after mount
+    queueMicrotask(() => setCurrentIdState(stored));
   }, []);
 
   const setCurrentId = useCallback((id: string) => {
@@ -43,7 +38,7 @@ export function ManagedPersonProvider({ children }: { children: React.ReactNode 
     window.history.pushState({}, "", url.toString());
     // Refresh all server and client components with the new managed person
     router.refresh();
-  }, []);
+  }, [router]);
 
   return (
     <ManagedPersonContext.Provider value={{ currentId, setCurrentId }}>

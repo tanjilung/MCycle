@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { AuditAction } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fail, ok } from "@/lib/api";
 import { hashPassword } from "@/lib/auth/password";
+import { DEFAULT_CYCLE_DEFAULTS } from "@/lib/cycle/calculateCycle";
 
 const registerSchema = z.object({
   email: z.email(),
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
         passwordHash,
         auditLogs: {
           create: {
-            action: "REGISTER",
+            action: AuditAction.REGISTER,
             metadata: { hasPassword: true },
           },
         },
@@ -53,12 +55,7 @@ export async function POST(request: Request) {
         userId: createdUser.id,
         name,
         cycleDefaults: {
-          create: {
-            cycleLengthDays: 28,
-            menstruationDays: 5,
-            ovulationDays: 1,
-            lutealDays: 14,
-          },
+          create: DEFAULT_CYCLE_DEFAULTS,
         },
       },
       update: {},

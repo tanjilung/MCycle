@@ -3,28 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PhaseEditor } from "@/components/cycle/PhaseEditor";
+import type { CycleDefaults } from "@/lib/cycle/calculateCycle";
+import type { CycleView } from "@/lib/cycle/view";
 
-type Phase = {
-  id: string;
-  phaseType: "MENSTRUATION" | "FOLLICULAR" | "OVULATION" | "LUTEAL";
-  startDate: string;
-  endDate: string;
-  isEdited: boolean;
-};
-
-type Cycle = {
-  id: string;
-  menstruationStartDate: string;
-  notes: string | null;
-  phases: Phase[];
-};
-
-type CycleDefaults = {
-  cycleLengthDays: number;
-  menstruationDays: number;
-  ovulationDays: number;
-  lutealDays: number;
-};
+type Cycle = CycleView;
 
 type Props = {
   initialCycle: Cycle;

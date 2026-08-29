@@ -2,6 +2,7 @@
 
 Menstrual cycle tracking web app with:
 - Account registration and login
+- **Passkey (WebAuthn) login** — sign in with fingerprint, face, or device PIN, plus password login
 - **Multi-person cycle tracking support**
 - Persistent PostgreSQL storage
 - Monthly calendar view
@@ -25,7 +26,7 @@ npm install
 2. Copy environment variables:
 
 ```bash
-copy .env.example .env
+cp .env.example .env
 ```
 
 3. Update `DATABASE_URL` in `.env` to your PostgreSQL instance.
@@ -66,17 +67,31 @@ npm run test:e2e
 ## Environment Variables
 
 - `DATABASE_URL`: Postgres connection string
+- `WEBAUTHN_ORIGIN`: the exact origin the app is served from (used to verify passkey ceremonies; defaults to `http://localhost:3000`)
+- `WEBAUTHN_RP_ID`: the relying-party domain for passkeys; defaults to the hostname of `WEBAUTHN_ORIGIN`
+
+When deploying, set `WEBAUTHN_ORIGIN` to the public URL (e.g. `https://your-app.up.railway.app`) and `WEBAUTHN_RP_ID` to its hostname. Passkeys are bound to that domain — changing it invalidates previously registered passkeys.
 
 ## Main App Routes
 
 - `/`: landing page with app preview and auth links
 - `/register`: account creation
-- `/login`: account login
-- `/app/dashboard`: authenticated dashboard
-- `/app/calendar/[year]/[month]`: monthly calendar and predictions
-- `/app/cycle-defaults`: edit cycle defaults
+- `/login`: account login (password or passkey)
+- `/app` and `/app/dashboard`: redirect to the current month's calendar
+- `/app/calendar` and `/app/calendar/[year]/[month]`: monthly calendar and predictions (the index redirects to the current month)
+- `/app/cycle-defaults`: edit cycle defaults per person
 - `/app/cycles/[id]`: edit phase windows for a cycle
-- `/app/settings`: export and delete account
+- `/app/settings`: manage tracked people and passkeys, export account data, delete account
+
+Route protection for everything under `/app` lives in [`src/proxy.ts`](src/proxy.ts), which redirects unauthenticated visitors to `/login`.
+
+## Passkey (WebAuthn) Authentication
+
+- **Registration**: while logged in, add a passkey from **Settings → Passkeys**. The browser creates a discoverable credential scoped to `WEBAUTHN_RP_ID`.
+- **Login**: "Login with passkey" on `/login` runs a ceremony with no `allowCredentials` list, so the authenticator offers the saved credential — no email needed.
+- **Challenge handling**: each ceremony's challenge is issued via a short-lived, `httpOnly` cookie scoped to `/api/auth/passkey`, and is single-use. This keeps verification stateless across server restarts and instances.
+- **Verification**: responses are verified server-side with [`@simplewebauthn/server`](https://simplewebauthn.dev) against `WEBAUTHN_ORIGIN` and `WEBAUTHN_RP_ID`; credential public keys and sign counters are stored in the `PasskeyCredential` table and counters are updated on every login.
+- Registration and removal of passkeys are audit-logged (`PASSKEY_REGISTERED` / `PASSKEY_REMOVED`), and passkey logins are logged as `LOGIN` with `method: "passkey"`.
 
 ## Cycle Calculation
 
@@ -101,15 +116,20 @@ npx vitest run src/lib/cycle/calculateCycle.test.ts
 
 ## API Highlights
 
-- `GET/POST/DELETE /api/people`: manage multiple person profiles (GET and POST at `/api/people`, DELETE at `/api/people/:id`)
+All endpoints return a consistent JSON envelope: `{ ok: true, data }` on success and `{ ok: false, error }` on failure.
+
+- `GET/POST /api/people`: manage multiple person profiles (DELETE at `/api/people/:id`)
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `POST /api/auth/logout`
+- `POST /api/auth/passkey/register/options` and `POST /api/auth/passkey/register/verify`: register a passkey (requires login)
+- `POST /api/auth/passkey/login/options` and `POST /api/auth/passkey/login/verify`: sign in with a discoverable passkey (no email required)
+- `GET /api/auth/passkey`: list registered passkeys
+- `DELETE /api/auth/passkey/:id`: remove a passkey
 - `GET/PATCH /api/cycle-defaults`
 - `GET/POST /api/cycles`
 - `GET/PATCH/DELETE /api/cycles/:id`
 - `PATCH/DELETE /api/cycles/:id/phases/:phaseId`
-- `GET /api/user/me`
 - `POST /api/user/export`
 - `POST /api/user/delete`
 

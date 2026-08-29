@@ -2,37 +2,16 @@
 
 import { addMonths, eachDayOfInterval, endOfMonth, format, startOfMonth } from "date-fns";
 import { useMemo, useState } from "react";
-
-type Phase = {
-  id: string;
-  phaseType: "MENSTRUATION" | "FOLLICULAR" | "OVULATION" | "LUTEAL";
-  startDate: string;
-  endDate: string;
-};
-
-type Cycle = {
-  id: string;
-  menstruationStartDate: string;
-  phases: Phase[];
-};
-
-type Prediction = {
-  nextOvulation: string;
-  nextMenstruation: string;
-} | null;
+import type { CycleView, PredictionView } from "@/lib/cycle/view";
+import { isoDate } from "@/lib/dates";
 
 type Props = {
   monthDate: Date;
-  cycles: Cycle[];
-  prediction: Prediction;
+  cycles: CycleView[];
+  prediction: PredictionView;
   existingCycleId: string | null;
   onSetStartDate: (dateISO: string) => Promise<void>;
 };
-
-function normalize(dateValue: string | Date): string {
-  const date = typeof dateValue === "string" ? new Date(dateValue) : dateValue;
-  return format(date, "yyyy-MM-dd");
-}
 
 export function MonthlyCycleCalendar({
   monthDate,
@@ -59,16 +38,16 @@ export function MonthlyCycleCalendar({
             start: new Date(phase.startDate),
             end: new Date(phase.endDate),
           });
-          phaseDays.forEach((day) => set.add(normalize(day)));
+          phaseDays.forEach((day) => set.add(isoDate(day)));
         });
     });
 
     return set;
   }, [cycles]);
 
-  const nextOvulation = prediction ? normalize(prediction.nextOvulation) : null;
-  const nextMenstruation = prediction ? normalize(prediction.nextMenstruation) : null;
-  const today = normalize(new Date());
+  const nextOvulation = prediction ? isoDate(new Date(prediction.nextOvulation)) : null;
+  const nextMenstruation = prediction ? isoDate(new Date(prediction.nextMenstruation)) : null;
+  const today = isoDate(new Date());
 
   async function submitStartDate() {
     if (!selectedDate) {
@@ -116,7 +95,7 @@ export function MonthlyCycleCalendar({
         ))}
 
         {days.map((day) => {
-          const dayISO = normalize(day);
+          const dayISO = isoDate(day);
           const isMenstruation = menstruationDates.has(dayISO);
           const isNextOvulation = nextOvulation === dayISO;
           const isNextMenstruation = nextMenstruation === dayISO;

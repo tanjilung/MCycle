@@ -1,3 +1,4 @@
+import { AuditAction } from "@prisma/client";
 import { fail, ok } from "@/lib/api";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +13,14 @@ export async function POST() {
   const payload = await prisma.user.findUnique({
     where: { id: userId },
     include: {
+      passkeys: {
+        select: {
+          id: true,
+          deviceName: true,
+          createdAt: true,
+          lastUsedAt: true,
+        },
+      },
       managedPeople: {
         include: {
           cycleDefaults: true,
@@ -42,7 +51,7 @@ export async function POST() {
   await prisma.auditLog.create({
     data: {
       userId,
-      action: "DATA_EXPORTED",
+      action: AuditAction.DATA_EXPORTED,
       metadata: {
         exportedCycles: flattened.cycles.length,
       },

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AuditAction } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fail } from "@/lib/api";
 import { verifyPassword } from "@/lib/auth/password";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   await prisma.auditLog.create({
     data: {
       userId: user.id,
-      action: "LOGIN",
+      action: AuditAction.LOGIN,
       metadata: { method: "password" },
     },
   });

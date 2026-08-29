@@ -9,13 +9,14 @@ test("landing page shows app title and auth links", async ({ page }) => {
     }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Login with passkey" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Login to your account" })).toBeVisible();
 });
 
-test("login page is reachable", async ({ page }) => {
+test("login page is reachable and offers passkey login", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Login with passkey" }).click();
+  await page.getByRole("link", { name: "Login to your account" }).click();
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Login to MCycle" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Login with passkey" })).toBeVisible();
 });

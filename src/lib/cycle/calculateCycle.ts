@@ -1,5 +1,12 @@
 import { addDays } from "date-fns";
 
+export const DEFAULT_CYCLE_DEFAULTS: CycleDefaults = {
+  cycleLengthDays: 28,
+  menstruationDays: 5,
+  ovulationDays: 1,
+  lutealDays: 14,
+};
+
 export type CycleDefaults = {
   cycleLengthDays: number;
   menstruationDays: number;
@@ -48,11 +55,26 @@ export function calculateCyclePrediction(
     { phaseType: "LUTEAL", startDate: lutealStart, endDate: lutealEnd },
   ];
 
-   return {
+  return {
     phases,
     nextOvulation: ovulationStart,
     nextMenstruation: addDays(menstruationStart, cycleLengthDays),
   };
+}
+
+export function calculatePhaseWindowsISO(
+  menstruationStartISO: string,
+  defaults: CycleDefaults,
+): Record<PhaseWindow["phaseType"], { startDate: string; endDate: string }> {
+  const prediction = calculateCyclePrediction(new Date(menstruationStartISO), defaults);
+  const toISO = (date: Date) => date.toISOString().slice(0, 10);
+
+  return Object.fromEntries(
+    prediction.phases.map((phase) => [
+      phase.phaseType,
+      { startDate: toISO(phase.startDate), endDate: toISO(phase.endDate) },
+    ]),
+  ) as Record<PhaseWindow["phaseType"], { startDate: string; endDate: string }>;
 }
 
 function startOfDayUtc(date: Date): Date {

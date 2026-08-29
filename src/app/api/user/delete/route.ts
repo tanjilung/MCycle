@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AuditAction } from "@prisma/client";
 import { fail } from "@/lib/api";
 import {
   clearSessionCookie,
@@ -16,7 +17,7 @@ export async function POST() {
   await prisma.auditLog.create({
     data: {
       userId,
-      action: "ACCOUNT_DELETED",
+      action: AuditAction.ACCOUNT_DELETED,
     },
   });
 

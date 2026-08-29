@@ -1,28 +1,52 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { startRegistration } from "@simplewebauthn/browser";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
 type Person = { id: string; name: string; createdAt: string };
 
+type Passkey = {
+  id: string;
+  deviceName: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
+
 export default function SettingsPage() {
-  const [tab, setTab] = useState<"people" | "data">("people");
+  const [tab, setTab] = useState<"people" | "passkeys" | "data">("people");
   const [message, setMessage] = useState("");
   const [exportData, setExportData] = useState<string>("");
   const [people, setPeople] = useState<Person[]>([]);
+  const [passkeys, setPasskeys] = useState<Passkey[]>([]);
+  const [passkeysLoading, setPasskeysLoading] = useState(true);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [newName, setNewName] = useState("");
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
+    let cancelled = false;
     fetch("/api/people")
       .then((res) => res.json())
-      .then((data: Person[]) => {
-        setPeople(data);
+      .then((payload: { ok: boolean; data?: Person[] }) => {
+        if (cancelled) return;
+        setPeople(payload.data ?? []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  async function refreshPeople() {
+    const payload = (await fetch("/api/people").then((r) => r.json())) as {
+      ok: boolean;
+      data?: Person[];
+    };
+    setPeople(payload.data ?? []);
+  }
 
   async function addPerson(e: React.FormEvent) {
     e.preventDefault();
@@ -33,8 +57,7 @@ export default function SettingsPage() {
       body: JSON.stringify({ name: newName.trim() }),
     });
     if (res.ok) {
-      const updated = await fetch("/api/people").then((r) => r.json());
-      setPeople(updated as Person[]);
+      await refreshPeople();
       setNewName("");
       setMessage("Person added");
       setTimeout(() => setMessage(""), 2000);
@@ -45,14 +68,13 @@ export default function SettingsPage() {
     if (!confirm("Remove this person from tracking?")) return;
     const res = await fetch(`/api/people/${id}`, { method: "DELETE" });
     if (res.ok) {
-      const updated = await fetch("/api/people").then((r) => r.json());
-      setPeople(updated as Person[]);
+      await refreshPeople();
       router.refresh();
       setMessage("Person removed");
       setTimeout(() => setMessage(""), 2000);
     } else {
-      const err = await res.text();
-      setMessage(err || "Failed to remove");
+      const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+      setMessage(payload?.error ?? "Failed to remove");
       setTimeout(() => setMessage(""), 3000);
     }
   }
@@ -89,6 +111,81 @@ export default function SettingsPage() {
     router.refresh();
   }
 
+  const refreshPasskeys = useCallback(async () => {
+    try {
+      const payload = (await fetch("/api/auth/passkey").then((r) => r.json())) as {
+        ok: boolean;
+        data?: Passkey[];
+      };
+      setPasskeys(payload.data ?? []);
+    } finally {
+      setPasskeysLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPasskeys();
+  }, [refreshPasskeys]);
+
+  async function addPasskey() {
+    setMessage("");
+    setPasskeyBusy(true);
+
+    try {
+      const optionsResponse = await fetch("/api/auth/passkey/register/options", { method: "POST" });
+      const optionsPayload = (await optionsResponse.json()) as {
+        ok: boolean;
+        data?: Parameters<typeof startRegistration>[0]["optionsJSON"];
+        error?: string;
+      };
+
+      if (!optionsResponse.ok || !optionsPayload.ok || !optionsPayload.data) {
+        setMessage(optionsPayload.error ?? "Could not start passkey setup");
+        return;
+      }
+
+      const registration = await startRegistration({ optionsJSON: optionsPayload.data });
+
+      const verifyResponse = await fetch("/api/auth/passkey/register/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response: registration }),
+      });
+      const verifyPayload = (await verifyResponse.json()) as { ok: boolean; error?: string };
+
+      if (!verifyResponse.ok || !verifyPayload.ok) {
+        setMessage(verifyPayload.error ?? "Passkey setup failed");
+        return;
+      }
+
+      await refreshPasskeys();
+      setMessage("Passkey added");
+      setTimeout(() => setMessage(""), 2000);
+    } catch (error) {
+      if (error instanceof Error && error.name === "NotAllowedError") {
+        setMessage("Passkey setup was cancelled");
+        return;
+      }
+      setMessage(error instanceof Error ? error.message : "Passkey setup failed");
+    } finally {
+      setPasskeyBusy(false);
+    }
+  }
+
+  async function removePasskey(id: string) {
+    if (!confirm("Remove this passkey? You will no longer be able to log in with it.")) return;
+    const res = await fetch(`/api/auth/passkey/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await refreshPasskeys();
+      setMessage("Passkey removed");
+      setTimeout(() => setMessage(""), 2000);
+    } else {
+      const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+      setMessage(payload?.error ?? "Failed to remove passkey");
+      setTimeout(() => setMessage(""), 3000);
+    }
+  }
+
   return (
     <div className="space-y-4">
       {/* Tab navigation */}
@@ -102,6 +199,16 @@ export default function SettingsPage() {
           }`}
         >
           People
+        </button>
+        <button
+          onClick={() => setTab("passkeys")}
+          className={`px-4 py-2 text-sm font-medium rounded-t-lg ${
+            tab === "passkeys"
+              ? "bg-white border-t-2 border-t-sky-500 text-sky-600"
+              : "text-zinc-500 hover:text-zinc-700"
+          }`}
+        >
+          Passkeys
         </button>
         <button
           onClick={() => setTab("data")}
@@ -183,6 +290,59 @@ export default function SettingsPage() {
               </div>
             </>
           )}
+        </section>
+      )}
+
+      {tab === "passkeys" && (
+        <section className="rounded-3xl bg-white/90 p-5 shadow-lg space-y-4">
+          <div>
+            <h2 className="text-xl font-semibold">Passkeys</h2>
+            <p className="mt-1 text-sm text-zinc-600">
+              Add a passkey to sign in with your fingerprint, face, or device PIN instead of a password.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={addPasskey}
+            disabled={passkeyBusy}
+            className="rounded-full bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+          >
+            {passkeyBusy ? "Waiting for passkey..." : "Add passkey"}
+          </button>
+
+          <div className="space-y-2">
+            {passkeysLoading ? (
+              <p className="text-sm text-zinc-400">Loading...</p>
+            ) : passkeys.length === 0 ? (
+              <p className="text-sm text-zinc-400 italic">No passkeys registered yet</p>
+            ) : (
+              passkeys.map((passkey) => (
+                <div
+                  key={passkey.id}
+                  className="flex items-center justify-between rounded-xl bg-zinc-50 px-4 py-3"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-zinc-900">
+                      {passkey.deviceName === "multiDevice" ? "Synced passkey" : "This-device passkey"}
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      Added {new Date(passkey.createdAt).toLocaleDateString()}
+                      {passkey.lastUsedAt
+                        ? ` · Last used ${new Date(passkey.lastUsedAt).toLocaleDateString()}`
+                        : ""}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => removePasskey(passkey.id)}
+                    className="rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
         </section>
       )}
 

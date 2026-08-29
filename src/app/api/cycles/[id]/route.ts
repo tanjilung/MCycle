@@ -55,7 +55,7 @@ export async function PATCH(
 
   const cycle = await prisma.cycleInstance.findFirst({ where: { id, managedPerson: { userId } } });
   if (!cycle) {
-    return fail("Invalid cycle payload", 400);
+    return fail("Cycle not found", 404);
   }
 
   const nextStart = parsed.data.menstruationStartDate
@@ -92,7 +92,7 @@ export async function PATCH(
   await prisma.auditLog.create({
     data: {
       userId,
-      action: "CYCLE_UPDATED",
+      action: AuditAction.CYCLE_UPDATED,
       metadata: {
         cycleId: id,
         menstruationStartDate: parsed.data.menstruationStartDate,

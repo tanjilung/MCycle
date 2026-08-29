@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useManagedPerson } from "../ManagedPersonProvider";
+import { DEFAULT_CYCLE_DEFAULTS } from "@/lib/cycle/calculateCycle";
 
 type Defaults = {
   cycleLengthDays: number;
@@ -12,10 +13,7 @@ type Defaults = {
 };
 
 const initialDefaults: Defaults = {
-  cycleLengthDays: 28,
-  menstruationDays: 5,
-  ovulationDays: 1,
-  lutealDays: 14,
+  ...DEFAULT_CYCLE_DEFAULTS,
   managedPersonId: "",
 };
 
@@ -30,21 +28,18 @@ export default function CycleDefaultsPage() {
     let cancelled = false;
     fetch("/api/people")
       .then((res) => res.json())
-      .then((data: { id: string; name: string }[]) => {
+      .then((payload: { ok: boolean; data?: { id: string; name: string }[] }) => {
         if (cancelled) return;
-        setPeople(data);
+        setPeople(payload.data ?? []);
       })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    let active = true;
+    if (!currentId) return;
 
-    if (!currentId) {
-      if (active) setMessage("Select a person in Settings first");
-      return;
-    }
+    let active = true;
 
     (async () => {
       const response = await fetch(`/api/cycle-defaults?managedPersonId=${encodeURIComponent(currentId)}`);
@@ -71,20 +66,19 @@ export default function CycleDefaultsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             managedPersonId: currentId,
-            cycleLengthDays: 28,
-            menstruationDays: 5,
-            ovulationDays: 1,
-            lutealDays: 14,
+            ...DEFAULT_CYCLE_DEFAULTS,
           }),
         });
         const createPayload = (await createResp.json()) as { ok: boolean; data?: Defaults };
-        if (createResp.ok && createPayload.ok && createPayload.data) {
+        if (active && createResp.ok && createPayload.ok && createPayload.data) {
           setDefaults(createPayload.data);
           return;
         }
       }
 
-      setMessage(payload.error ?? "Unable to load defaults");
+      if (active) {
+        setMessage(payload.error ?? "Unable to load defaults");
+      }
     })();
 
     return () => {
@@ -120,6 +114,8 @@ export default function CycleDefaultsPage() {
     defaults.menstruationDays -
     defaults.ovulationDays -
     defaults.lutealDays;
+
+  const displayMessage = currentId ? message : "Select a person in Settings first";
 
   return (
     <div className="max-w-2xl space-y-4 rounded-3xl bg-white/90 p-5 shadow-lg">
@@ -226,7 +222,7 @@ export default function CycleDefaultsPage() {
         </button>
       </form>
 
-      {message ? <p className="text-sm text-zinc-700">{message}</p> : null}
+      {displayMessage ? <p className="text-sm text-zinc-700">{displayMessage}</p> : null}
     </div>
   );
 }

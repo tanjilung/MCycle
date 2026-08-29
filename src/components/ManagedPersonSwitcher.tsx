@@ -23,9 +23,9 @@ export function ManagedPersonSwitcher({
     let cancelled = false;
     fetch("/api/people")
       .then((res) => res.json())
-      .then((data: Person[]) => {
+      .then((payload: { ok: boolean; data?: Person[] }) => {
         if (cancelled) return;
-        setPeople(data);
+        setPeople(payload.data ?? []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -55,7 +55,8 @@ export function ManagedPersonSwitcher({
     await fetch(`/api/people/${id}`, { method: "DELETE" });
     // Refresh list
     const res = await fetch("/api/people");
-    const data = await res.json() as Person[];
+    const payload = (await res.json()) as { ok: boolean; data?: Person[] };
+    const data = payload.data ?? [];
     setPeople(data);
     if (currentId === id) {
       onChange(data[0]?.id ?? "");

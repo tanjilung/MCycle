@@ -16,7 +16,7 @@ export default async function CycleDetailPage({ params }: Props) {
   const { id } = await params;
 
   const cycle = await prisma.cycleInstance.findFirst({
-    where: { id },
+    where: { id, managedPerson: { userId } },
     include: { phases: true, managedPerson: true },
   });
 

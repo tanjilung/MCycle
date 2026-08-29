@@ -72,14 +72,6 @@ export async function getCurrentUserId(): Promise<string | null> {
   return session.userId;
 }
 
-export async function requireUserId(): Promise<string> {
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    throw new Error("UNAUTHORIZED");
-  }
-  return userId;
-}
-
 export async function deleteCurrentSession(): Promise<void> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
