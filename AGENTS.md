@@ -12,7 +12,7 @@ Menstrual cycle tracking web app. Next.js (App Router) + TypeScript + Prisma/Pos
 
 - `npm run lint` — ESLint (must pass with zero errors/warnings)
 - `npm test` — Vitest unit/API tests (`src/**/*.test.ts`)
-- `npm run test:e2e` — Playwright smoke tests (needs a running app + database)
+- `npm run test:e2e` — Playwright smoke tests (auto-starts the dev server, but needs a PostgreSQL database reachable via `DATABASE_URL`)
 - `npx tsc --noEmit` — typecheck (no dedicated script)
 - `npx prisma generate` — regenerate client after schema changes (requires `DATABASE_URL` set, a dummy value works)
 

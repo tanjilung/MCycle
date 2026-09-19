@@ -12,8 +12,12 @@ Menstrual cycle tracking web app with:
 
 ## Tech Stack
 
-- Next.js (App Router) + TypeScript
+- Next.js (App Router) + React + TypeScript
+- Tailwind CSS 4
 - Prisma ORM + PostgreSQL
+- Zod (request validation), bcryptjs (password hashing), date-fns (date math)
+- @simplewebauthn/server + @simplewebauthn/browser (passkeys)
+- Vitest (unit/API tests) + Playwright (e2e smoke tests)
 
 ## Local Setup
 
@@ -58,7 +62,7 @@ npm test
 npx playwright install chromium
 ```
 
-8. Run end-to-end smoke tests:
+8. Run end-to-end smoke tests (Playwright starts the dev server itself; a PostgreSQL database reachable via `DATABASE_URL` must be running):
 
 ```bash
 npm run test:e2e
